@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Shipping Dashboard{% endblock %}
+
+{% block content %}
+<div id="error-message" class="alert alert-danger" style="display: none;"></div>
+<h2>Orders Ready to Ship</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Order ID</th>
+            <th>Customer</th>
+            <th>Address</th>
+            <th>City</th>
+            <th>Confirmed At</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for order in orders %}
+        <tr>
+            <td>{{ order.id }}</td>
+            <td>{{ order.customer_name }}</td>
+            <td>{{ order.customer_address }}</td>
+            <td>{{ order.city }}</td>
+            <td>{{ order.confirmed_at }}</td>
+            <td>
+                <form class="form-inline ship-form" data-url="{% url 'ship-order' order.id %}">
+                    {% csrf_token %}
+                    <input type="text" name="tracking_number" class="form-control form-control-sm mr-2" placeholder="Tracking Number">
+                    <button type="submit" class="btn btn-sm btn-primary">Ship</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const shipForms = document.querySelectorAll('.ship-form');
+    shipForms.forEach(form => {
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const url = event.target.dataset.url;
+            const trackingNumber = event.target.querySelector('input[name="tracking_number"]').value;
+
+            fetch(url, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ tracking_number: trackingNumber })
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => { throw err; });
+                }
+                return response.json();
+            })
+            .then(data => {
+                window.location.reload();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                const errorMessageDiv = document.getElementById('error-message');
+                let errorMessage = 'An unexpected error occurred. Please try again.';
+                if (typeof error === 'object' && error !== null) {
+                    errorMessage = Object.entries(error).map(([key, value]) => `${key}: ${value}`).join(', ');
+                }
+                errorMessageDiv.textContent = errorMessage;
+                errorMessageDiv.style.display = 'block';
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

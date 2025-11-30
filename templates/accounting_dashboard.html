@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Accounting Dashboard{% endblock %}
+
+{% block content %}
+<div id="error-message" class="alert alert-danger" style="display: none;"></div>
+<h2>Entries Ready for Payout</h2>
+<table class="table">
+    <thead>
+        <tr>
+            <th>Entry ID</th>
+            <th>Order ID</th>
+            <th>Seller</th>
+            <th>Payable Amount</th>
+            <th>Delivered At</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for entry in entries %}
+        <tr>
+            <td>{{ entry.id }}</td>
+            <td>{{ entry.order.id }}</td>
+            <td>{{ entry.order.seller.user.username }}</td>
+            <td>{{ entry.seller_payable }}</td>
+            <td>{{ entry.order.updated_at }}</td>
+            <td>
+                <form class="paid-form" data-url="{% url 'mark-as-paid' entry.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-success">Mark as Paid</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const paidForms = document.querySelectorAll('.paid-form');
+    paidForms.forEach(form => {
+        form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const url = event.target.dataset.url;
+
+            fetch(url, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({})
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => { throw err; });
+                }
+                return response.json();
+            })
+            .then(data => {
+                window.location.reload();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                const errorMessageDiv = document.getElementById('error-message');
+                let errorMessage = 'An unexpected error occurred. Please try again.';
+                if (typeof error === 'object' && error !== null) {
+                    errorMessage = Object.entries(error).map(([key, value]) => `${key}: ${value}`).join(', ');
+                }
+                errorMessageDiv.textContent = errorMessage;
+                errorMessageDiv.style.display = 'block';
+            });
+        });
+    });
+});
+</script>
+{% endblock %}

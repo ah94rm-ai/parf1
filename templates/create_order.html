@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+
+{% block title %}Create New Order{% endblock %}
+
+{% block content %}
+<h2>Create New Order</h2>
+<div id="error-message" class="alert alert-danger" style="display: none;"></div>
+<form id="create-order-form">
+    {% csrf_token %}
+    <div class="form-group">
+        <label for="product">Product</label>
+        <select class="form-control" id="product" name="product" required>
+            {% for product in products %}
+                <option value="{{ product.id }}">{{ product.title }} (Min Price: {{ product.base_price|add:product.confirmation_fee|add:product.default_shipping_fee }})</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="seller_price">Your Price</label>
+        <input type="number" class="form-control" id="seller_price" name="seller_price" step="0.01" required>
+    </div>
+    <div class="form-group">
+        <label for="quantity">Quantity</label>
+        <input type="number" class="form-control" id="quantity" name="quantity" value="1" required>
+    </div>
+    <hr>
+    <h5>Customer Details</h5>
+    <div class="form-group">
+        <label for="customer_name">Customer Name</label>
+        <input type="text" class="form-control" id="customer_name" name="customer_name" required>
+    </div>
+    <div class="form-group">
+        <label for="customer_phone">Customer Phone</label>
+        <input type="text" class="form-control" id="customer_phone" name="customer_phone" required>
+    </div>
+    <div class="form-group">
+        <label for="city">City</label>
+        <input type="text" class="form-control" id="city" name="city" required>
+    </div>
+    <div class="form-group">
+        <label for="customer_address">Customer Address</label>
+        <textarea class="form-control" id="customer_address" name="customer_address" rows="3" required></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary">Create Order</button>
+</form>
+
+<script>
+document.getElementById('create-order-form').addEventListener('submit', function(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    const errorMessageDiv = document.getElementById('error-message');
+
+    fetch("{% url 'order-list-create' %}", {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': data.csrfmiddlewaretoken
+        },
+        body: JSON.stringify({
+            product: parseInt(data.product),
+            quantity: parseInt(data.quantity),
+            seller_price: data.seller_price,
+            customer_name: data.customer_name,
+            customer_phone: data.customer_phone,
+            city: data.city,
+            customer_address: data.customer_address
+        })
+    })
+    .then(response => {
+        if (!response.ok) {
+            return response.json().then(err => { throw err; });
+        }
+        return response.json();
+    })
+    .then(data => {
+        window.location.href = "{% url 'seller-dashboard' %}";
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        let errorMessage = 'An unexpected error occurred.';
+        if (error.seller_price) {
+            errorMessage = 'Seller Price Error: ' + error.seller_price[0];
+        } else if (typeof error === 'object') {
+            errorMessage = Object.entries(error).map(([key, value]) => `${key}: ${value}`).join(', ');
+        }
+        errorMessageDiv.textContent = errorMessage;
+        errorMessageDiv.style.display = 'block';
+    });
+});
+</script>
+{% endblock %}
